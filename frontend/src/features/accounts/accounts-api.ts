@@ -232,7 +232,7 @@ type ListAccountsInput = {
   sortOrder?: SortOrder;
 };
 
-export function listAccounts(input: ListAccountsInput): Promise<PaginatedDTO<AccountDTO>> {
+export function listAccounts(input: ListAccountsInput, signal?: AbortSignal): Promise<PaginatedDTO<AccountDTO>> {
   const query = new URLSearchParams({ page: String(input.page), pageSize: String(input.pageSize) });
   if (input.search) query.set("search", input.search);
   if (input.type) query.set("type", input.type);
@@ -247,11 +247,17 @@ export function listAccounts(input: ListAccountsInput): Promise<PaginatedDTO<Acc
     query.set("sortOrder", input.sortOrder);
   }
   if (input.provider) query.set("provider", input.provider);
-  return apiRequest(`/api/admin/v1/accounts?${query}`, {}, decodeAccountPage);
+  return apiRequest(`/api/admin/v1/accounts?${query}`, { signal: accountReadSignal(signal) }, decodeAccountPage);
 }
 
-export function getAccountSummary(): Promise<AccountSummaryDTO> {
-  return apiRequest("/api/admin/v1/accounts/summary", {}, decodeAccountSummary);
+// Cached account reads never trigger provider checks or credential renewal.
+function accountReadSignal(signal?: AbortSignal): AbortSignal {
+  const timeout = AbortSignal.timeout(15_000);
+  return signal ? AbortSignal.any([signal, timeout]) : timeout;
+}
+
+export function getAccountSummary(signal?: AbortSignal): Promise<AccountSummaryDTO> {
+  return apiRequest("/api/admin/v1/accounts/summary", { signal: accountReadSignal(signal) }, decodeAccountSummary);
 }
 
 export function updateAccount(id: string, input: AccountUpdateInput): Promise<AccountDTO> {

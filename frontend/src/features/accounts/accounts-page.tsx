@@ -235,19 +235,29 @@ export function AccountsPage() {
 
   const accountsQuery = useQuery({
     queryKey: ["accounts", provider, page, pageSize, debouncedSearch, typeFilter, statusFilter, egressFilter, renewalFilter, riskFilter, agreementFilter, associationFilter, sort.field, sort.order],
-    queryFn: () => listAccounts({
+    queryFn: ({ signal }) => listAccounts({
       provider, page, pageSize, search: debouncedSearch, type: typeFilter, status: statusFilter, egress: egressFilter,
       renewal: provider === "grok_build" ? renewalFilter : undefined,
       risk: provider === "grok_build" ? riskFilter : undefined,
       agreement: provider === "grok_web" ? agreementFilter : undefined,
       association: associationFilter || undefined,
       sortBy: sort.field, sortOrder: sort.order,
-    }),
+    }, signal),
+    staleTime: 0,
+    refetchInterval: 10_000,
+    refetchIntervalInBackground: false,
+    refetchOnWindowFocus: "always",
+    refetchOnReconnect: "always",
   });
 
   const summaryQuery = useQuery({
     queryKey: ["accounts", "summary"],
-    queryFn: getAccountSummary,
+    queryFn: ({ signal }) => getAccountSummary(signal),
+    staleTime: 0,
+    refetchInterval: 10_000,
+    refetchIntervalInBackground: false,
+    refetchOnWindowFocus: "always",
+    refetchOnReconnect: "always",
   });
   // The binding dialog still needs every compatible node, but only while open.
   const egressNodesQuery = useQuery({
@@ -1184,7 +1194,7 @@ export function AccountsPage() {
   const webSummary = summary?.providers.grok_web ?? { total: 0, available: 0 };
   const consoleSummary = summary?.providers.grok_console ?? { total: 0, available: 0 };
   const summaryLoading = summaryQuery.isPending;
-  const summaryUnavailable = summaryQuery.isError;
+  const summaryUnavailable = summaryQuery.isError && !summaryQuery.data;
   const abnormalBreakdown = [
     { label: t("accounts.statusCooldown"), count: cooldownAccounts, tone: "bg-amber-500/10 text-amber-700 dark:text-amber-300" },
     { label: t("accounts.waitingReset"), count: waitingResetAccounts, tone: "bg-amber-500/10 text-amber-700 dark:text-amber-300" },
@@ -1279,9 +1289,17 @@ export function AccountsPage() {
 
   return (
     <div className="space-y-5">
-      <header className="flex min-h-8 items-center">
+      <header className="flex min-h-8 flex-wrap items-center justify-between gap-2">
         <h1 className="text-xl font-medium">{t("accounts.title")}</h1>
         <p className="sr-only">{t("console.accountsDescription")}</p>
+        <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground" data-account-sync>
+          <span>{t("accounts.statusAutoSync")}</span>
+          {accountsQuery.dataUpdatedAt > 0 && <span>{t("accounts.statusReadAt", { time: new Date(accountsQuery.dataUpdatedAt).toLocaleTimeString(i18n.language, { hour12: false }) })}</span>}
+          {(accountsQuery.isError || summaryQuery.isError) && <>
+            <span className="text-destructive" role="status">{t("accounts.statusSyncFailed")}</span>
+            <Button variant="outline" size="sm" onClick={() => { void accountsQuery.refetch(); void summaryQuery.refetch(); }} disabled={accountsQuery.isFetching || summaryQuery.isFetching}>{t("common.retry")}</Button>
+          </>}
+        </div>
       </header>
       <section className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
         <AccountMetricPanel tone="text-quota-product-1" icon={<SquareTerminal />} loading={summaryLoading} label={t("accounts.buildAccountCount")} value={summaryUnavailable ? "-" : formatNumber(buildSummary.total, i18n.language, 0)} detail={t("accounts.routableAccountCount", { count: formatNumber(buildSummary.available, i18n.language, 0) })} />
