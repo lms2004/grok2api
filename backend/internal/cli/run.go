@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"os/signal"
 	"path/filepath"
@@ -33,6 +34,9 @@ func Run(args []string) error {
 	logger := observability.NewLogger()
 	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer cancel()
+	if options.exitWithStdin {
+		go func() { _, _ = io.Copy(io.Discard, os.Stdin); cancel() }()
+	}
 	application, err := app.New(ctx, cfg, logger)
 	if err != nil {
 		return err
@@ -42,8 +46,9 @@ func Run(args []string) error {
 }
 
 type runOptions struct {
-	configPath string
-	listen     string
+	configPath    string
+	listen        string
+	exitWithStdin bool
 }
 
 func parseOptions(args []string) (runOptions, error) {
@@ -56,6 +61,8 @@ func parseOptions(args []string) (runOptions, error) {
 			}
 			options.configPath = args[index+1]
 			index++
+		case "--exit-with-stdin":
+			options.exitWithStdin = true
 		case "--listen":
 			if index+1 >= len(args) {
 				return runOptions{}, errors.New("--listen 缺少地址")

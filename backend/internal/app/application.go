@@ -550,10 +550,15 @@ func (a *Application) Run(ctx context.Context) error {
 		cancelBackground()
 		background.Wait()
 	}()
+	listener, err := listenHTTP(a.server.Addr)
+	if err != nil {
+		return err
+	}
+	defer listener.Close()
 	errCh := make(chan error, 1)
 	go func() {
 		a.logger.Info("server_started", "listen", a.server.Addr)
-		errCh <- a.server.ListenAndServe()
+		errCh <- a.server.Serve(listener)
 	}()
 	a.reconcileStartup(runCtx)
 	startBackground := func(name string, task func(context.Context) error) {

@@ -4,5 +4,6 @@ const developmentApiBaseUrl = typeof __GROK2API_DEV_API_TARGET__ === "string" ? 
 
 export const runtimeConfig = {
   apiBaseUrl,
+  basePath: window.__GROK2API_RUNTIME_CONFIG__?.basePath?.replace(/\/$/, "") ?? "",
   publicApiBaseUrl: configuredPublicApiBaseUrl || apiBaseUrl || developmentApiBaseUrl || window.location.origin,
 };

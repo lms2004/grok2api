@@ -23,11 +23,11 @@ func TestDefaultConfigPathFindsRepositoryRoot(t *testing.T) {
 }
 
 func TestParseOptionsSupportsContainerListenOverride(t *testing.T) {
-	options, err := parseOptions([]string{"--config", "/app/config.yaml", "--listen", "0.0.0.0:8000"})
+	options, err := parseOptions([]string{"--config", "/app/config.yaml", "--listen", "0.0.0.0:8000", "--exit-with-stdin"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if options.configPath != "/app/config.yaml" || options.listen != "0.0.0.0:8000" {
+	if !options.exitWithStdin || options.configPath != "/app/config.yaml" || options.listen != "0.0.0.0:8000" {
 		t.Fatalf("options = %#v", options)
 	}
 	if _, err := parseOptions([]string{"--listen"}); err == nil {
